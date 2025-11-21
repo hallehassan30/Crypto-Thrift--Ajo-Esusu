@@ -82,6 +82,16 @@
     )
 )
 
+(define-public (update-contribution-amount (new-amount uint))
+    (begin
+        (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+        (asserts! (not (var-get cycle-active)) err-cycle-in-progress)
+        (asserts! (> new-amount u0) err-insufficient-funds)
+        (var-set contribution-amount new-amount)
+        (ok true)
+    )
+)
+
 (define-public (join-thrift (position uint))
     (let ((current-cycle (var-get cycle-id)))
         (asserts! (not (var-get cycle-active)) err-cycle-in-progress)
