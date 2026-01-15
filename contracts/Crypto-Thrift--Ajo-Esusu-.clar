@@ -68,6 +68,14 @@
     }
 )
 
+(define-map member-goals
+    principal
+    {
+        goal-amount: uint,
+        deadline-height: (optional uint),
+    }
+)
+
 (define-public (initialize-thrift
         (amount uint)
         (member-count uint)
@@ -391,6 +399,54 @@
         member: member,
         cycle: cycle,
     })
+)
+
+(define-public (set-savings-goal (goal-amount uint) (deadline-height (optional uint)))
+    (begin
+        (asserts! (is-some (map-get? members tx-sender)) err-not-member)
+        (asserts! (> goal-amount u0) err-insufficient-funds)
+        (map-set member-goals tx-sender {
+            goal-amount: goal-amount,
+            deadline-height: deadline-height,
+        })
+        (ok true)
+    )
+)
+
+(define-read-only (get-savings-goal (member principal))
+    (match (map-get? member-goals member)
+        goal-data
+        (let ((member-data (map-get? members member)))
+            (match member-data
+                existing-member
+                (let ((current-amount (get total-contributed existing-member))
+                      (goal (get goal-amount goal-data))
+                      (progress (/ (* current-amount u100) goal))
+                      (reached (>= current-amount goal)))
+                    (some {
+                        goal-amount: goal,
+                        deadline-height: (get deadline-height goal-data),
+                        current-contributed: current-amount,
+                        progress: progress,
+                        reached: reached,
+                    })
+                )
+                (let ((goal (get goal-amount goal-data))
+                      (current-amount u0)
+                      (progress u0)
+                      (reached false))
+                    (some {
+                        goal-amount: goal,
+                        deadline-height: (get deadline-height goal-data),
+                        current-contributed: current-amount,
+                        progress: progress,
+                        reached: reached,
+                    })
+                )
+            )
+        )
+        none
+    )
 )
 
 (define-read-only (get-top-performers (count uint))
